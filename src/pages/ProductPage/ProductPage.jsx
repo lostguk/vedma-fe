@@ -105,7 +105,9 @@ export default function ProductPage() {
 		maxAddable !== null ? Math.min(qty, Math.max(1, maxAddable)) : qty
 	const addedQty = canAdd ? effectiveQty : 0
 	const pricing = unitForQuantity(product, inCartQty + addedQty)
-	const shownPrice = pricing.wholesaleActive ? pricing.chargeUnit : product.price
+	const shownPrice = pricing.wholesaleActive
+		? pricing.chargeUnit
+		: product.price
 	const struckPrice = pricing.wholesaleActive ? product.price : oldPrice
 	const tag = product.is_bestseller
 		? 'Хит продаж'
@@ -312,7 +314,7 @@ export default function ProductPage() {
 								<strong>Доставка по России:</strong> от 3 рабочих дней
 							</p>
 							<p>
-								<strong>Стоимость:</strong> от 350 ₽ (бесплатно от 5 000 ₽)
+								<strong>Стоимость:</strong> от 350 ₽ (бесплатно от 70 000 ₽)
 							</p>
 							<p>
 								<strong>Самовывоз:</strong> по предварительному согласованию

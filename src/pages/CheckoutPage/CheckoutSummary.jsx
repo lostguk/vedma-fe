@@ -1,4 +1,4 @@
-import { IconCheck } from '../../components/Icons'
+import { IconCheck, IconRefresh } from '../../components/Icons'
 import styles from './CheckoutPage.module.css'
 
 export default function CheckoutSummary({
@@ -7,6 +7,8 @@ export default function CheckoutSummary({
 	discountAmount,
 	deliveryPrice,
 	deliveryLoading,
+	deliveryEmpty = false,
+	onRetryDelivery,
 	withoutDelivery = false,
 	total,
 	promoApplied,
@@ -31,72 +33,73 @@ export default function CheckoutSummary({
 						const unit = line.chargeUnit ?? line.price ?? 0
 						const total = line.chargeTotal ?? unit * line.qty
 						return (
-						<li key={line.id} className={styles.sideItem}>
-							{line.image && (
-								<img src={line.image} alt='' className={styles.sideImg} />
-							)}
-							<div className={styles.sideItemBody}>
-								<div className={styles.sideItemTop}>
-									<span className={styles.sideItemName}>{line.name}</span>
-									<button
-										type='button'
-										className={styles.sideRemove}
-										onClick={() => removeFromCart(line.id)}
-										aria-label='Удалить'
-										disabled={orderLocked}
-									>
-										×
-									</button>
-								</div>
-								{line.wholesaleActive && (
-									<span className={styles.wholesaleBadge}>Опт</span>
+							<li key={line.id} className={styles.sideItem}>
+								{line.image && (
+									<img src={line.image} alt='' className={styles.sideImg} />
 								)}
-								{line.unitsUntilWholesale > 0 && (
-									<p className={styles.wholesaleHint}>
-										Ещё {line.unitsUntilWholesale} шт. до опта —{' '}
-										{line.wholesaleOffer.price.toLocaleString('ru-RU')} ₽/шт
-									</p>
-								)}
-								<div className={styles.sideItemBottom}>
-									<div className={styles.sideQty}>
+								<div className={styles.sideItemBody}>
+									<div className={styles.sideItemTop}>
+										<span className={styles.sideItemName}>{line.name}</span>
 										<button
 											type='button'
-											onClick={() => updateQty(line.id, line.qty - 1)}
-											aria-label='Меньше'
+											className={styles.sideRemove}
+											onClick={() => removeFromCart(line.id)}
+											aria-label='Удалить'
 											disabled={orderLocked}
 										>
-											−
-										</button>
-										<span>{line.qty}</span>
-										<button
-											type='button'
-											onClick={() => updateQty(line.id, line.qty + 1)}
-											disabled={
-												orderLocked ||
-												(typeof line.stock === 'number' &&
-													line.qty >= line.stock)
-											}
-											title={
-												typeof line.stock === 'number' && line.qty >= line.stock
-													? 'Больше нет в наличии'
-													: undefined
-											}
-											aria-label='Больше'
-										>
-											+
+											×
 										</button>
 									</div>
-									<div className={styles.sidePriceCol}>
-										<span className={styles.sidePrice}>
-											{total.toLocaleString('ru-RU')} ₽
-										</span>
-										<span className={styles.sidePer}>
-											{line.qty} шт × {Number(unit).toLocaleString('ru-RU')} ₽
-										</span>
+									{line.wholesaleActive && (
+										<span className={styles.wholesaleBadge}>Опт</span>
+									)}
+									{line.unitsUntilWholesale > 0 && (
+										<p className={styles.wholesaleHint}>
+											Ещё {line.unitsUntilWholesale} шт. до опта —{' '}
+											{line.wholesaleOffer.price.toLocaleString('ru-RU')} ₽/шт
+										</p>
+									)}
+									<div className={styles.sideItemBottom}>
+										<div className={styles.sideQty}>
+											<button
+												type='button'
+												onClick={() => updateQty(line.id, line.qty - 1)}
+												aria-label='Меньше'
+												disabled={orderLocked}
+											>
+												−
+											</button>
+											<span>{line.qty}</span>
+											<button
+												type='button'
+												onClick={() => updateQty(line.id, line.qty + 1)}
+												disabled={
+													orderLocked ||
+													(typeof line.stock === 'number' &&
+														line.qty >= line.stock)
+												}
+												title={
+													typeof line.stock === 'number' &&
+													line.qty >= line.stock
+														? 'Больше нет в наличии'
+														: undefined
+												}
+												aria-label='Больше'
+											>
+												+
+											</button>
+										</div>
+										<div className={styles.sidePriceCol}>
+											<span className={styles.sidePrice}>
+												{total.toLocaleString('ru-RU')} ₽
+											</span>
+											<span className={styles.sidePer}>
+												{line.qty} шт × {Number(unit).toLocaleString('ru-RU')} ₽
+											</span>
+										</div>
 									</div>
 								</div>
-							</div>
-						</li>
+							</li>
 						)
 					})}
 				</ul>
@@ -106,20 +109,38 @@ export default function CheckoutSummary({
 						<span>Стоимость товаров</span>
 						<span>{subtotal.toLocaleString('ru-RU')} ₽</span>
 					</div>
-					<div className={styles.totalRow}>
+					<div className={`${styles.totalRow} ${styles.totalRowDelivery}`}>
 						<span>Доставка</span>
 						<span
-							className={deliveryPrice != null ? undefined : styles.totalMuted}
+							className={
+								deliveryPrice != null && !deliveryEmpty
+									? styles.deliveryValue
+									: `${styles.deliveryValue} ${styles.totalMuted}`
+							}
 						>
-							{withoutDelivery
-								? 'Не требуется'
-								: deliveryLoading
-									? 'Считаем...'
-									: deliveryPrice != null
-										? deliveryPrice === 0
-											? 'Бесплатно'
-											: `${Number(deliveryPrice).toLocaleString('ru-RU')} ₽`
-										: 'Укажите полный адрес'}
+							{withoutDelivery ? (
+								'Не требуется'
+							) : deliveryLoading ? (
+								'Считаем...'
+							) : deliveryEmpty ? (
+								<button
+									type='button'
+									className={styles.deliveryRetry}
+									onClick={onRetryDelivery}
+									aria-label='Пересчитать доставку'
+									title='Пересчитать доставку'
+								>
+									<IconRefresh size={15} />
+								</button>
+							) : deliveryPrice != null ? (
+								deliveryPrice === 0 ? (
+									'Бесплатно'
+								) : (
+									`${Number(deliveryPrice).toLocaleString('ru-RU')} ₽`
+								)
+							) : (
+								'Укажите полный адрес'
+							)}
 						</span>
 					</div>
 					{discountAmount > 0 && (
@@ -197,7 +218,7 @@ export default function CheckoutSummary({
 					type='submit'
 					form='checkout-order-form'
 					className={styles.sideSubmit}
-					disabled={submitting}
+					disabled={submitting || (!withoutDelivery && deliveryLoading)}
 				>
 					{submitting
 						? orderLocked

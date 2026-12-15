@@ -124,45 +124,90 @@ export default function CheckoutPage() {
 	const [paymentError, setPaymentError] = useState('')
 	const [deliveryPrice, setDeliveryPrice] = useState(null)
 	const [deliveryLoading, setDeliveryLoading] = useState(false)
+	const [deliveryEmpty, setDeliveryEmpty] = useState(false)
 	const [submitAttempted, setSubmitAttempted] = useState(false)
 	const shippingTimerRef = useRef(null)
+	const shippingRequestRef = useRef(0)
 
 	const promo = usePromoCode(displayItems)
 
-	const recalcShipping = useCallback((address, cartItems) => {
-		clearTimeout(shippingTimerRef.current)
+	const requestShipping = useCallback((address, cartItems, promoCode) => {
 		if (!address || address.length < 5 || !cartItems.length) {
 			setDeliveryPrice(null)
+			setDeliveryEmpty(false)
+			setDeliveryLoading(false)
 			return
 		}
+		const requestId = shippingRequestRef.current + 1
+		shippingRequestRef.current = requestId
 		setDeliveryLoading(true)
-		shippingTimerRef.current = setTimeout(() => {
-			const products = cartItems.map(i => ({
-				id: Number(i.id),
-				quantity: i.qty,
-			}))
-			calculateShipping(products, address)
-				.then(res => {
-					const data = res.data?.data ?? res.data
-					if (data?.error) {
-						setDeliveryPrice(null)
-						return
-					}
-					const postOffice = data?.PostOffice?.[0]
-					const totalStr = postOffice?.service?.total
-					if (totalStr) {
-						setDeliveryPrice(Math.round(parseFloat(totalStr)))
-						return
-					}
-					const hasOffers = ['PostOffice', 'DeliveryPoint', 'Courier'].some(
-						key => Array.isArray(data?.[key]) && data[key].length > 0,
-					)
-					setDeliveryPrice(hasOffers ? null : 0)
-				})
-				.catch(() => setDeliveryPrice(null))
-				.finally(() => setDeliveryLoading(false))
-		}, 500)
+		setDeliveryEmpty(false)
+		const products = cartItems.map(i => ({
+			id: Number(i.id),
+			quantity: i.qty,
+		}))
+		calculateShipping(products, address, promoCode)
+			.then(res => {
+				if (requestId !== shippingRequestRef.current) return
+				const data = res.data?.data ?? res.data
+				if ((Array.isArray(data) && data.length === 0) || data?.error) {
+					setDeliveryPrice(null)
+					setDeliveryEmpty(true)
+					return
+				}
+				setDeliveryEmpty(false)
+				if (data && data.charged_price != null) {
+					setDeliveryPrice(Math.round(Number(data.charged_price)))
+					return
+				}
+				const postOffice = data?.PostOffice?.[0]
+				const totalStr = postOffice?.service?.total
+				if (totalStr) {
+					setDeliveryPrice(Math.round(parseFloat(totalStr)))
+					return
+				}
+				const hasOffers = ['PostOffice', 'DeliveryPoint', 'Courier'].some(
+					key => Array.isArray(data?.[key]) && data[key].length > 0,
+				)
+				setDeliveryPrice(hasOffers ? null : 0)
+			})
+			.catch(() => {
+				if (requestId !== shippingRequestRef.current) return
+				setDeliveryPrice(null)
+				setDeliveryEmpty(true)
+			})
+			.finally(() => {
+				if (requestId !== shippingRequestRef.current) return
+				setDeliveryLoading(false)
+			})
 	}, [])
+
+	const recalcShipping = useCallback(
+		(address, cartItems, promoCode) => {
+			clearTimeout(shippingTimerRef.current)
+			if (!address || address.length < 5 || !cartItems.length) {
+				shippingRequestRef.current += 1
+				setDeliveryPrice(null)
+				setDeliveryEmpty(false)
+				setDeliveryLoading(false)
+				return
+			}
+			setDeliveryLoading(true)
+			shippingTimerRef.current = setTimeout(() => {
+				requestShipping(address, cartItems, promoCode)
+			}, 1000)
+		},
+		[requestShipping],
+	)
+
+	const retryDelivery = () => {
+		clearTimeout(shippingTimerRef.current)
+		requestShipping(
+			form.address,
+			displayItems,
+			promo.promoApplied?.code ?? null,
+		)
+	}
 
 	useEffect(() => {
 		if (!cartReady || createdOrderId) return
@@ -172,9 +217,17 @@ export default function CheckoutPage() {
 		}
 	}, [cartReady, createdOrderId, items.length, submitting, navigate])
 
+	const shippingItemsKey = displayItems
+		.map(item => `${item.id}:${item.qty}`)
+		.join('|')
+
 	useEffect(() => {
 		if (createdOrderId || skipsDelivery) {
+			clearTimeout(shippingTimerRef.current)
+			shippingRequestRef.current += 1
 			setDeliveryPrice(null)
+			setDeliveryEmpty(false)
+			setDeliveryLoading(false)
 			return
 		}
 		if (
@@ -183,15 +236,23 @@ export default function CheckoutPage() {
 			isDeliverableAddress(addressData) &&
 			displayItems.length
 		) {
-			recalcShipping(form.address, displayItems)
+			recalcShipping(
+				form.address,
+				displayItems,
+				promo.promoApplied?.code ?? null,
+			)
 			return
 		}
+		shippingRequestRef.current += 1
 		setDeliveryPrice(null)
+		setDeliveryEmpty(false)
+		setDeliveryLoading(false)
 	}, [
 		form.address,
 		addressConfirmed,
 		addressData,
-		displayItems,
+		shippingItemsKey,
+		promo.promoApplied?.code,
 		recalcShipping,
 		createdOrderId,
 		skipsDelivery,
@@ -322,6 +383,8 @@ export default function CheckoutPage() {
 				})
 		if (!addressErr && !skipsDelivery && deliveryLoading) {
 			addressErr = 'Считаем стоимость доставки...'
+		} else if (!addressErr && !skipsDelivery && deliveryEmpty) {
+			addressErr = 'Не удалось рассчитать доставку. Нажмите кнопку обновления.'
 		} else if (!addressErr && !skipsDelivery && deliveryPrice == null) {
 			addressErr = 'Не удалось рассчитать стоимость доставки. Проверьте адрес.'
 		}
@@ -534,7 +597,7 @@ export default function CheckoutPage() {
 						<button
 							type='submit'
 							className={styles.submitMobile}
-							disabled={submitting}
+							disabled={submitting || (!skipsDelivery && deliveryLoading)}
 						>
 							{submitting
 								? createdOrderId
@@ -553,6 +616,8 @@ export default function CheckoutPage() {
 					discountAmount={Math.abs(discountAmount)}
 					deliveryPrice={deliveryPrice}
 					deliveryLoading={deliveryLoading}
+					deliveryEmpty={deliveryEmpty}
+					onRetryDelivery={retryDelivery}
 					withoutDelivery={skipsDelivery}
 					total={total}
 					promoApplied={promo.promoApplied}

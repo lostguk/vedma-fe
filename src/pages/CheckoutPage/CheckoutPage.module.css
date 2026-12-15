@@ -574,9 +574,50 @@
 	color: var(--color-text-light);
 }
 
+.totalRowDelivery {
+	align-items: center;
+}
+
+.deliveryValue {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-end;
+	min-height: 28px;
+}
+
 .totalMuted {
 	color: var(--color-text-muted);
 	font-style: italic;
+}
+
+.deliveryRetry {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 1px solid var(--color-border);
+	border-radius: 50%;
+	background: var(--color-white);
+	color: var(--color-text-light);
+	font-style: normal;
+	cursor: pointer;
+	transition:
+		color 0.2s ease,
+		border-color 0.2s ease,
+		background 0.2s ease;
+}
+
+.deliveryRetry:hover {
+	color: var(--color-primary);
+	border-color: var(--color-primary);
+	background: rgba(var(--color-primary-rgb), 0.06);
+}
+
+.deliveryRetry:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 2px;
 }
 
 .discountVal {
