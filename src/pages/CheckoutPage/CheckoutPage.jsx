@@ -131,7 +131,7 @@ export default function CheckoutPage() {
 
 	const promo = usePromoCode(displayItems)
 
-	const requestShipping = useCallback((address, cartItems, promoCode) => {
+	const requestShipping = useCallback((address, cartItems) => {
 		if (!address || address.length < 5 || !cartItems.length) {
 			setDeliveryPrice(null)
 			setDeliveryEmpty(false)
@@ -146,7 +146,7 @@ export default function CheckoutPage() {
 			id: Number(i.id),
 			quantity: i.qty,
 		}))
-		calculateShipping(products, address, promoCode)
+		calculateShipping(products, address)
 			.then(res => {
 				if (requestId !== shippingRequestRef.current) return
 				const data = res.data?.data ?? res.data
@@ -183,7 +183,7 @@ export default function CheckoutPage() {
 	}, [])
 
 	const recalcShipping = useCallback(
-		(address, cartItems, promoCode) => {
+		(address, cartItems) => {
 			clearTimeout(shippingTimerRef.current)
 			if (!address || address.length < 5 || !cartItems.length) {
 				shippingRequestRef.current += 1
@@ -194,7 +194,7 @@ export default function CheckoutPage() {
 			}
 			setDeliveryLoading(true)
 			shippingTimerRef.current = setTimeout(() => {
-				requestShipping(address, cartItems, promoCode)
+				requestShipping(address, cartItems)
 			}, 1000)
 		},
 		[requestShipping],
@@ -202,11 +202,7 @@ export default function CheckoutPage() {
 
 	const retryDelivery = () => {
 		clearTimeout(shippingTimerRef.current)
-		requestShipping(
-			form.address,
-			displayItems,
-			promo.promoApplied?.code ?? null,
-		)
+		requestShipping(form.address, displayItems)
 	}
 
 	useEffect(() => {
@@ -236,11 +232,7 @@ export default function CheckoutPage() {
 			isDeliverableAddress(addressData) &&
 			displayItems.length
 		) {
-			recalcShipping(
-				form.address,
-				displayItems,
-				promo.promoApplied?.code ?? null,
-			)
+			recalcShipping(form.address, displayItems)
 			return
 		}
 		shippingRequestRef.current += 1
@@ -252,7 +244,6 @@ export default function CheckoutPage() {
 		addressConfirmed,
 		addressData,
 		shippingItemsKey,
-		promo.promoApplied?.code,
 		recalcShipping,
 		createdOrderId,
 		skipsDelivery,
